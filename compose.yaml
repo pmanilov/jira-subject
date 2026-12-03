@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: jira_subject
+      POSTGRES_USER: jira_subject
+      POSTGRES_PASSWORD: subject-local-db
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-55432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, jira_subject, -d, jira_subject]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  jira:
+    image: wiremock/wiremock:3.13.2
+    volumes:
+      - ./wiremock/mappings:/home/wiremock/mappings:ro
+    ports:
+      - "127.0.0.1:${JIRA_MOCK_HTTP_PORT:-8081}:8080"
+
+  app:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/jira_subject
+      SPRING_DATASOURCE_USERNAME: jira_subject
+      SPRING_DATASOURCE_PASSWORD: subject-local-db
+      JIRA_BASE_URL: http://jira:8080
+      JIRA_PERSONAL_ACCESS_TOKEN: subject-local-jira
+      JIRA_PROJECT_KEY: REVIEW
+      JIRA_ISSUE_TYPE_ID: "10001"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SUBJECT_HTTP_PORT:-8080}:8080"
+
+volumes:
+  postgres-data:

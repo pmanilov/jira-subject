@@ -1,0 +1,17 @@
+{
+  "priority": 1,
+  "scenarioName": "rate-limit-once",
+  "requiredScenarioState": "Started",
+  "newScenarioState": "Recovered",
+  "request": {
+    "method": "POST",
+    "url": "/rest/api/2/issue",
+    "bodyPatterns": [
+      {"matchesJsonPath": {"expression": "$.fields.summary", "equalTo": "Review subject: Rate limited demo"}}
+    ]
+  },
+  "response": {
+    "status": 429,
+    "headers": {"Retry-After": "6"}
+  }
+}

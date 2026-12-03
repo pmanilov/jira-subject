@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    hikari:
+      data-source-properties:
+        socketTimeout: ${POSTGRES_SOCKET_TIMEOUT_SECONDS:10}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+jira:
+  base-url: ${JIRA_BASE_URL:}
+  personal-access-token: ${JIRA_PERSONAL_ACCESS_TOKEN:}
+  project-key: ${JIRA_PROJECT_KEY:}
+  issue-type-id: ${JIRA_ISSUE_TYPE_ID:}
+  connect-timeout: ${JIRA_CONNECT_TIMEOUT:2s}
+  request-timeout: ${JIRA_REQUEST_TIMEOUT:30s}
+  poll-delay: ${JIRA_POLL_DELAY:1s}
+  lease-duration: ${JIRA_LEASE_DURATION:1m}

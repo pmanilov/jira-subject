@@ -1,0 +1,11 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/rest/api/2/search"
+  },
+  "response": {
+    "status": 200,
+    "headers": {"Content-Type": "application/json"},
+    "jsonBody": {"startAt": 0, "maxResults": 1, "total": 0, "issues": []}
+  }
+}

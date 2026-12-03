@@ -1,0 +1,13 @@
+{
+  "priority": 10,
+  "request": {
+    "method": "POST",
+    "url": "/rest/api/2/issue"
+  },
+  "response": {
+    "status": 201,
+    "headers": {"Content-Type": "application/json"},
+    "body": "{\"key\":\"REVIEW-1{{randomValue length=8 type='NUMERIC'}}\"}",
+    "transformers": ["response-template"]
+  }
+}
