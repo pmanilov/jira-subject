@@ -52,11 +52,12 @@ public class JiraClient implements AutoCloseable {
         project = Map.of("key", settings.projectKey());
         issueType = Map.of("id", settings.issueTypeId());
         http = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(settings.connectTimeout())
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
         var factory = new JdkClientHttpRequestFactory(http);
-        // Статус и Retry-After нужны даже при повреждённом теле ответа.
+        // Поддержка сжатия отключена, чтобы повреждённый gzip не мешал прочитать статус и Retry-After.
         factory.enableCompression(false);
         factory.setReadTimeout(settings.requestTimeout());
         rest = RestClient.builder()
