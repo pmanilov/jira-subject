@@ -26,7 +26,7 @@ class JiraHttpTest {
 
     @ParameterizedTest
     @ValueSource(ints = {400, 401, 403, 429})
-    void truncatedErrorBodyDoesNotHideTheCreateRejection(int status) throws Exception {
+    void truncatedErrorBodyDoesNotHideTheCreateRejection(int status) {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, TIMEOUT), JSON)) {
             jira.use((request, exchange) -> {
@@ -47,7 +47,7 @@ class JiraHttpTest {
     }
 
     @Test
-    void includesBoundedJiraErrorBodyInCreateRejection() throws Exception {
+    void includesBoundedJiraErrorBodyInCreateRejection() {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, TIMEOUT), JSON)) {
             String detail = "{\"errorMessages\":[\"field required\"]}";
@@ -67,7 +67,7 @@ class JiraHttpTest {
     }
 
     @Test
-    void includesJiraErrorBodyInSearchFailure() throws Exception {
+    void includesJiraErrorBodyInSearchFailure() {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, TIMEOUT), JSON)) {
             String detail = "{\"errorMessages\":[\"bad JQL\"]}";
@@ -83,7 +83,7 @@ class JiraHttpTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void rateLimitReturnsRetryAfterWithoutWaitingForTheBody(boolean compressed) throws Exception {
+    void rateLimitReturnsRetryAfterWithoutWaitingForTheBody(boolean compressed) {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, Duration.ofSeconds(4)), JSON)) {
             var release = new CountDownLatch(1);
@@ -128,7 +128,7 @@ class JiraHttpTest {
             "{\"startAt\":0,\"total\":2,\"issues\":[{\"key\":\"DEMO-8\"}]} {}",
             "{\"startAt\":0,\"total\":2,\"issues\":[{\"key\":\"DEMO-8\"},{\"key\":\"DEMO-9\"}]}"
     })
-    void rejectsMalformedOrInconsistentSearchResponses(String body) throws Exception {
+    void rejectsMalformedOrInconsistentSearchResponses(String body) {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, TIMEOUT), JSON)) {
             jira.use((request, exchange) -> reply(exchange, 200, body));
@@ -141,7 +141,7 @@ class JiraHttpTest {
     }
 
     @Test
-    void acceptsAValidHitWithoutTotal() throws Exception {
+    void acceptsAValidHitWithoutTotal() {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, TIMEOUT), JSON)) {
             jira.use((request, exchange) -> reply(exchange, 200, "{\"startAt\":0,\"issues\":[{\"key\":\"DEMO-8\"}]}"));
@@ -151,7 +151,7 @@ class JiraHttpTest {
     }
 
     @Test
-    void acceptsFirstPageWhenTotalExceedsReturnedIssues() throws Exception {
+    void acceptsFirstPageWhenTotalExceedsReturnedIssues() {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, TIMEOUT), JSON)) {
             jira.use((request, exchange) ->
@@ -163,7 +163,7 @@ class JiraHttpTest {
 
     @ParameterizedTest
     @ValueSource(ints = {307, 503})
-    void treatsUnrecognizedCreateStatusAsUncertain(int status) throws Exception {
+    void treatsUnrecognizedCreateStatusAsUncertain(int status) {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, TIMEOUT), JSON)) {
             jira.use((request, exchange) -> {
@@ -177,7 +177,7 @@ class JiraHttpTest {
     }
 
     @Test
-    void doesNotTrustAnAmbiguousCreateKey() throws Exception {
+    void doesNotTrustAnAmbiguousCreateKey() {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, TIMEOUT), JSON)) {
             jira.use((request, exchange) -> reply(exchange, 201, "{\"key\":\"DEMO-8\",\"key\":\"DEMO-9\"}"));
@@ -188,7 +188,7 @@ class JiraHttpTest {
     }
 
     @Test
-    void rejectsNonIssueKeysInBothCreateAndSearchResponses() throws Exception {
+    void rejectsNonIssueKeysInBothCreateAndSearchResponses() {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, TIMEOUT), JSON)) {
             UUID id = UUID.randomUUID();

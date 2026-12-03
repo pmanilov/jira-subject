@@ -17,6 +17,9 @@ import ru.pmanilov.jira.JiraOutboxRepository.Claim;
 public class JiraOutboxWorker {
 
     private static final Logger log = LoggerFactory.getLogger(JiraOutboxWorker.class);
+    private static final int BACKOFF_BASE_SECONDS = 5;
+    private static final int BACKOFF_MAX_SECONDS = 300;
+    private static final int BACKOFF_MAX_SHIFT = 6;
 
     private final JiraOutboxRepository outbox;
     private final JiraClient jira;
@@ -42,6 +45,7 @@ public class JiraOutboxWorker {
         }
     }
 
+    // Создаёт задачу при действующей аренде; неизвестный исход оставляет запись в VERIFY для сверки.
     private void create(Claim claim) {
         // Аренда продлевается непосредственно перед POST, чтобы её срок покрывал HTTP-запрос.
         if (!outbox.renewCreateLease(claim.subjectId(), claim.leaseToken(), leaseMillis)) {
@@ -59,6 +63,7 @@ public class JiraOutboxWorker {
         }
     }
 
+    // Планирует повтор CREATE; Retry-After задаёт общую паузу и нижнюю границу задержки.
     private void retryCreate(Claim claim, String reason, int retryAfterSeconds) {
         if (retryAfterSeconds > 0) {
             outbox.extendCooldown(retryAfterSeconds);
@@ -69,6 +74,7 @@ public class JiraOutboxWorker {
         outbox.rescheduleCreate(claim.subjectId(), claim.leaseToken(), delay);
     }
 
+    // Ошибка или неполный ответ не считаются пустой сверкой; после двух пустых выдач запись возвращается в READY.
     private void verify(Claim claim) {
         if (!outbox.canDispatchSearch(claim.subjectId(), claim.leaseToken())) {
             outbox.release(claim.subjectId(), claim.leaseToken());
@@ -100,7 +106,8 @@ public class JiraOutboxWorker {
     }
 
     private static int createBackoffSeconds(long attempt) {
-        return Math.min(300, 5 << (int) Math.min(attempt - 1, 6));
+        int exponent = (int) Math.min(attempt - 1, BACKOFF_MAX_SHIFT);
+        return Math.min(BACKOFF_MAX_SECONDS, BACKOFF_BASE_SECONDS << exponent);
     }
 
     private void deliver(Claim claim, String key) {

@@ -2,6 +2,7 @@ package ru.pmanilov.jira;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.regex.Pattern;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -10,6 +11,7 @@ public record JiraSettings(URI baseUrl, String personalAccessToken, String proje
                            Duration connectTimeout, Duration requestTimeout, Duration leaseDuration) {
 
     private static final Duration MIN_MILLISECOND_DURATION = Duration.ofMillis(1);
+    private static final Pattern HEADER_TOKEN = Pattern.compile("[\\x21-\\x7e]+");
 
     public JiraSettings {
         if (baseUrl == null || baseUrl.getHost() == null || baseUrl.getRawUserInfo() != null
@@ -38,18 +40,11 @@ public record JiraSettings(URI baseUrl, String personalAccessToken, String proje
         }
     }
 
-    // Значение уходит в заголовок Authorization. JDK отклоняет управляющие символы и не-ASCII,
-    // а в тексте исключения печатает всё значение, включая токен. Поэтому проверка выполняется заранее.
+    // Токен уходит в Authorization. JDK не пропускает не-ASCII и управляющие символы, но выводит токен в тексте ошибки.
     private static void requireHeaderToken(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("jira." + name + " must not be blank");
-        }
-        for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-            if (c <= 0x20 || c >= 0x7f) {
-                throw new IllegalArgumentException(
-                        "jira." + name + " must contain only printable ASCII characters without spaces");
-            }
+        if (value == null || !HEADER_TOKEN.matcher(value).matches()) {
+            throw new IllegalArgumentException(
+                    "jira." + name + " must be a non-empty string of printable ASCII characters without spaces");
         }
     }
 

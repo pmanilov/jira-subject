@@ -31,7 +31,7 @@ final class TestDatabase {
         String password = env.getOrDefault("TEST_DATABASE_PASSWORD", "test");
         Driver driver = url.startsWith("jdbc:tc:") ? new ContainerDatabaseDriver() : new org.postgresql.Driver();
         dataSource = new HikariDataSource();
-        // Явный delegate имеет приоритет над глобальной JDBC-конфигурацией Hikari.
+        // Hikari использует переданный DataSource напрямую и не создаёт DriverDataSource из JDBC URL.
         dataSource.setDataSource(new SimpleDriverDataSource(driver, url, user, password));
         dataSource.setMinimumIdle(1);
         dataSource.setMaximumPoolSize(4);
