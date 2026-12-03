@@ -10,7 +10,7 @@
 
 Если ключ не появился, проверьте `jira_outbox` по `subject_id`. Сервис сохраняет подтверждённый ключ, только если токен захвата не сменился; дубли можно найти вручную через JQL: `labels = "subject-review-<uuid>"`. [Как устроена доставка](docs/ARCHITECTURE.md#доставка).
 
-## Запуск демостенда
+## Быстрый старт
 
 Из корня репозитория (нужен Docker с Compose v2):
 
@@ -18,11 +18,11 @@
 docker compose up --build
 ```
 
-Compose поднимет приложение, PostgreSQL и WireMock вместо Jira. Лицензия и токен Jira не нужны. Чтобы запустить API без мока, используйте `docker compose up --build app`. Для реальной Jira см. [настройку запуска вне Compose](docs/DEVELOPMENT.md#реальная-jira-data-center).
+Compose поднимет приложение, PostgreSQL и WireMock вместо Jira. Лицензия и токен Jira не нужны. Чтобы запустить API без мока Jira, используйте `docker compose up --build app`: отправленные карточки останутся без `jiraIssueKey`, пока Jira недоступна. Для реальной Jira см. [настройку запуска вне Compose](docs/DEVELOPMENT.md#реальная-jira-data-center).
 
-API доступен на `http://127.0.0.1:8080`; порт можно изменить через `SUBJECT_HTTP_PORT`. [HTTP-контракт](docs/ARCHITECTURE.md#http-контракт) описывает создание и отправку карточки. После подтверждения задачи в Jira в карточке появляется `jiraIssueKey`.
+API доступен на `http://127.0.0.1:8080`; порт можно изменить через `SUBJECT_HTTP_PORT`. [HTTP API](docs/ARCHITECTURE.md#http-api) описывает создание и отправку карточки. После подтверждения задачи в Jira в карточке появляется `jiraIssueKey`.
 
-Остановить стенд, оставив данные: `docker compose down`.
+Остановить контейнеры, сохранив данные PostgreSQL: `docker compose down`.
 
 ## Тесты
 
