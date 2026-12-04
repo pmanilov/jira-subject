@@ -4,7 +4,7 @@
 
 ## Принятые решения
 
-Сервис доставляет запросы в Jira **at-least-once**: при сбое важнее не потерять задачу, чем гарантировать отсутствие дублей. Если результат создания неизвестен, воркер сначала ищет задачу по метке. Повторный POST может создать дубль при [задержке индекса Jira Data Center](https://support.atlassian.com/jira/kb/index-replication-jira-data-center-troubleshooting/) или если прежний воркер возобновит отправку после перехвата аренды. У штатного [API создания задачи](https://docs.atlassian.com/software/jira/docs/api/REST/9.17.0/#api/2/issue-createIssue) нет документированного ключа идемпотентности.
+Для одного отправленного `Subject` в PostgreSQL создаётся ровно одна запись в outbox. Для задачи в Jira гарантия слабее — **at-least-once**: при сбое важнее не потерять задачу, чем исключить дубль. Если результат создания неизвестен, воркер сначала ищет задачу по метке. Повторный POST может создать дубль при [задержке индекса Jira Data Center](https://support.atlassian.com/jira/kb/index-replication-jira-data-center-troubleshooting/) или если прежний воркер возобновит отправку после перехвата аренды. У штатного [API создания задачи](https://docs.atlassian.com/software/jira/docs/api/REST/9.17.0/#api/2/issue-createIssue) нет документированного ключа идемпотентности.
 
 Воркеры берут записи outbox в аренду, чтобы не держать соединение PostgreSQL на время запроса к Jira. Если нужно снизить риск перехвата записи, аренду можно продлевать в фоне. Альтернатива — сессионная `advisory lock`: она не даёт другому воркеру взять ту же запись, пока удерживается блокировка, но занимает соединение на весь запрос.
 
@@ -20,7 +20,7 @@ docker compose up --build
 
 Compose поднимет приложение, PostgreSQL и WireMock вместо Jira. Лицензия и токен Jira не нужны. Чтобы запустить API без мока Jira, используйте `docker compose up --build app`: отправленные карточки останутся без `jiraIssueKey`, пока Jira недоступна. Для реальной Jira см. [настройку запуска вне Compose](docs/DEVELOPMENT.md#реальная-jira-data-center).
 
-API доступен на `http://127.0.0.1:8080`; порт можно изменить через `SUBJECT_HTTP_PORT`. [HTTP API](docs/ARCHITECTURE.md#http-api) описывает создание и отправку карточки. После подтверждения задачи в Jira в карточке появляется `jiraIssueKey`.
+По умолчанию сервис доступен на `http://127.0.0.1:8080`; порт можно изменить через `SUBJECT_HTTP_PORT`. Запросы и ответы описаны в [HTTP API](docs/ARCHITECTURE.md#http-api).
 
 Остановить контейнеры, сохранив данные PostgreSQL: `docker compose down`.
 

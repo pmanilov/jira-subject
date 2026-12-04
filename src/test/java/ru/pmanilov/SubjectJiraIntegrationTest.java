@@ -606,17 +606,19 @@ class SubjectJiraIntegrationTest {
     @Test
     void requestTimeoutWithAnUnindexedIssueCanDeliverADuplicateRatherThanLoseTheSubject() throws Exception {
         UUID id = enqueue("Request timeout");
-        CountDownLatch release = new CountDownLatch(1);
         AtomicInteger createdIssues = new AtomicInteger();
         JIRA.use((request, exchange) -> {
             if (request.path().equals(CREATE_PATH)) {
                 int issue = createdIssues.incrementAndGet();
                 if (issue == 1) {
-                    exchange.sendResponseHeaders(201, 0);
-                    exchange.getResponseBody().write('{');
-                    exchange.getResponseBody().flush();
-                    if (!release.await(10, SECONDS)) {
-                        exchange.getResponseBody().write("\"key\":\"DEMO-1\"}".getBytes(UTF_8));
+                    byte[] response = "{\"key\":\"DEMO-1\"}".getBytes(UTF_8);
+                    exchange.sendResponseHeaders(201, response.length);
+                    var body = exchange.getResponseBody();
+                    // Каждый байт приходит раньше таймаута, полный ключ — позже.
+                    for (byte b : response) {
+                        body.write(b);
+                        body.flush();
+                        Thread.sleep(100);
                     }
                 } else {
                     reply(exchange, 201, "{\"key\":\"DEMO-%d\"}".formatted(issue));
@@ -629,12 +631,10 @@ class SubjectJiraIntegrationTest {
                 settings.issueTypeId(), settings.connectTimeout(), Duration.ofMillis(750),
                 settings.leaseDuration());
         try (JiraClient client = new JiraClient(shortRequest, JSON)) {
-            assertTimeoutPreemptively(Duration.ofSeconds(5),
+            assertTimeoutPreemptively(Duration.ofSeconds(2),
                     () -> new JiraOutboxWorker(outbox, client, shortRequest).processOne());
             assertThat(row(id).state()).isEqualTo("VERIFY");
             assertRequestPaths(CREATE_PATH);
-        } finally {
-            release.countDown();
         }
         retryAfterVerification(id);
         assertDelivered(id, "DEMO-2");
@@ -652,7 +652,7 @@ class SubjectJiraIntegrationTest {
         assertThat(row(id).state()).isEqualTo("VERIFY");
         assertThat(row(id).emptyVerificationCount()).isZero();
 
-        JIRA.use((request, exchange) -> reply(exchange, 200, searchResult(0)));
+        JIRA.use((request, exchange) -> reply(exchange, 200, "{\"startAt\":0,\"maxResults\":1,\"issues\":[]}"));
         tickDue(id);
         assertThat(row(id).state()).isEqualTo("VERIFY");
         assertThat(row(id).emptyVerificationCount()).isOne();
@@ -670,7 +670,7 @@ class SubjectJiraIntegrationTest {
 
         JIRA.use((request, exchange) -> {
             if (request.path().equals(SEARCH_PATH)) {
-                reply(exchange, 200, searchResult(0));
+                reply(exchange, 200, "{\"startAt\":0,\"issues\":[]}");
             } else {
                 reply(exchange, 201, "{\"key\":\"DEMO-10\"}");
             }

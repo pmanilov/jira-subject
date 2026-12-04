@@ -13,6 +13,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -33,6 +35,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 @Component
 public class JiraClient implements AutoCloseable {
 
+    private static final Logger log = LoggerFactory.getLogger(JiraClient.class);
     private static final Pattern SUMMARY_LINE_BREAKS = Pattern.compile("[\\r\\n]+");
     private static final Pattern ISSUE_KEY = Pattern.compile("[A-Z][A-Z0-9_]*-[0-9]+");
     private static final int ERROR_BODY_LIMIT = 512;
@@ -125,12 +128,15 @@ public class JiraClient implements AutoCloseable {
             throw new JiraRequestException("invalid search response", 0, e);
         }
 
-        // Без total совпадение подтверждает задачу, но пустая страница ничего не доказывает.
-        int expectedHits = response != null && !response.has("total")
-                ? 1 : Math.min(nonNegativeInt(response, "total"), 1);
+        // Запрашиваем первую страницу из одной задачи; Jira может не вернуть total.
         JsonNode issues = response == null ? null : response.get("issues");
-        if (nonNegativeInt(response, "startAt") != 0
-                || issues == null || !issues.isArray() || issues.size() != expectedHits) {
+        if (issues == null || !issues.isArray() || pageInt(response, "startAt", -1) != 0) {
+            throw new JiraRequestException("invalid search response", 0);
+        }
+        int total = pageInt(response, "total", -1);
+        int maxResults = pageInt(response, "maxResults", 1);
+        if (issues.size() > 1 || (total >= 0 && issues.size() != Math.min(total, 1))
+                || (maxResults == 0 && total != 0)) {
             throw new JiraRequestException("invalid search response", 0);
         }
         if (issues.isEmpty()) {
@@ -139,6 +145,9 @@ public class JiraClient implements AutoCloseable {
         String key = key(issues.get(0));
         if (key == null) {
             throw new JiraRequestException("invalid search key", 0);
+        }
+        if (total > 1) {
+            log.warn("Multiple Jira issues match the subject: subjectId={}, key={}, total={}", subjectId, key, total);
         }
         return Optional.of(key);
     }
@@ -183,10 +192,15 @@ public class JiraClient implements AutoCloseable {
         return ISSUE_KEY.matcher(value).matches() ? value : null;
     }
 
-    private static int nonNegativeInt(JsonNode page, String field) {
-        JsonNode value = page == null ? null : page.get(field);
-        return value != null && value.isIntegralNumber() && value.canConvertToInt() && value.intValue() >= 0
-                ? value.intValue() : -1;
+    private static int pageInt(JsonNode page, String field, int ifMissing) {
+        JsonNode value = page.get(field);
+        if (value == null) {
+            return ifMissing;
+        }
+        if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < 0) {
+            throw new JiraRequestException("invalid search response", 0);
+        }
+        return value.intValue();
     }
 
     private static int retryAfter(ClientHttpResponse response) {

@@ -6,8 +6,11 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import ru.pmanilov.jira.JiraClient;
 import ru.pmanilov.jira.JiraSettings;
 
@@ -118,7 +121,8 @@ class JiraHttpTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "{", "{\"startAt\":0,\"issues\":[]}", "{\"startAt\":0,\"total\":-2,\"issues\":[]}",
+            "{", "{\"issues\":[]}", "{\"startAt\":0}", "{\"startAt\":0,\"maxResults\":0,\"issues\":[]}",
+            "{\"startAt\":0,\"total\":-2,\"issues\":[]}",
             "{\"startAt\":0,\"total\":\"2\",\"issues\":[]}", "{\"startAt\":0,\"total\":2,\"issues\":[]}",
             "{\"startAt\":0,\"total\":1,\"issues\":[]}",
             "{\"startAt\":1,\"total\":1,\"issues\":[{\"key\":\"DEMO-8\"}]}",
@@ -151,13 +155,17 @@ class JiraHttpTest {
     }
 
     @Test
-    void acceptsFirstPageWhenTotalExceedsReturnedIssues() {
+    @ExtendWith(OutputCaptureExtension.class)
+    void returnsFirstKeyAndWarnsWhenJiraReportsDuplicates(CapturedOutput output) {
         try (var jira = new JiraMockServer();
              var client = new JiraClient(settings(URI.create(jira.baseUrl()), TIMEOUT, TIMEOUT), JSON)) {
             jira.use((request, exchange) ->
                     reply(exchange, 200, "{\"startAt\":0,\"total\":2,\"issues\":[{\"key\":\"DEMO-7\"}]}"));
 
-            assertThat(client.findIssueKey(UUID.randomUUID())).contains("DEMO-7");
+            UUID id = UUID.randomUUID();
+            assertThat(client.findIssueKey(id)).contains("DEMO-7");
+            assertThat(output.getAll().lines()).anySatisfy(line ->
+                    assertThat(line).contains("WARN", "subjectId=" + id, "key=DEMO-7", "total=2"));
         }
     }
 
